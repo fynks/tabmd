@@ -26,14 +26,17 @@ export const escapeHtml = (v: unknown): string =>
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
-export const isChecked = (v: unknown): boolean =>
-  CHECKED.has(str(v).trim().toLowerCase()) || CHECKED.has(str(v).trim());
-export const check = (v: unknown): string =>
-  isChecked(v)
-    ? "✅"
-    : UNCHECKED.has(str(v).trim().toLowerCase()) || UNCHECKED.has(str(v).trim())
-      ? "❌"
-      : str(v);
+export const isChecked = (v: unknown): boolean => {
+  const t = str(v).trim();
+  return CHECKED.has(t.toLowerCase()) || CHECKED.has(t);
+};
+export const check = (v: unknown): string => {
+  const t = str(v).trim();
+  const low = t.toLowerCase();
+  if (CHECKED.has(low) || CHECKED.has(t)) return "✅";
+  if (UNCHECKED.has(low) || UNCHECKED.has(t)) return "❌";
+  return str(v);
+};
 export const matchKey = (v: unknown): string =>
   str(v).replace(/\*\*/g, "").trim().toLowerCase();
 export const splitNames = (input: string): string[] =>
@@ -277,24 +280,16 @@ export function parse(input: string): Table {
 export function format(table: Table, fmt: Format): string {
   const t = normalize(table);
   if (fmt === "json") {
+    const keys = t.headers.slice(1).map((h) => h.replace(/\*\*/g, ""));
     const out: Record<string, Record<string, string>> = {};
     for (const row of t.rows) {
       const key = row[0]?.replace(/\*\*/g, "");
       if (!key) continue;
-      out[key] = Object.fromEntries(
-        t.headers.slice(1).map((h, i) => [
-          h.replace(/\*\*/g, ""),
-          isChecked(row[i + 1])
-            ? "✅"
-            : UNCHECKED.has(
-                  str(row[i + 1] ?? "")
-                    .trim()
-                    .toLowerCase(),
-                )
-              ? "❌"
-              : (row[i + 1] ?? ""),
-        ]),
-      );
+      const entry: Record<string, string> = {};
+      for (let i = 0; i < keys.length; i++) {
+        entry[keys[i]!] = row[i + 1] ?? "";
+      }
+      out[key] = entry;
     }
     return JSON.stringify(out, null, 2);
   }
@@ -308,7 +303,7 @@ export function format(table: Table, fmt: Format): string {
     const body = t.rows
       .map(
         (r) =>
-          `<tr>${r.map((v, i) => `<td${cls(t.alignments[i] ?? "left")}>${escapeHtml(check(v))}</td>`).join("")}</tr>`,
+          `<tr>${r.map((v, i) => `<td${cls(t.alignments[i] ?? "left")}>${escapeHtml(v)}</td>`).join("")}</tr>`,
       )
       .join("\n");
     return `<table>\n<thead>\n<tr>${head}</tr>\n</thead>\n<tbody>\n${body}\n</tbody>\n</table>`;
@@ -316,7 +311,7 @@ export function format(table: Table, fmt: Format): string {
   return [
     `| ${t.headers.join(" | ")} |`,
     `| ${t.alignments.map((a) => ALIGN_MD[a]).join(" | ")} |`,
-    ...t.rows.map((r) => `| ${r.map(check).join(" | ")} |`),
+    ...t.rows.map((r) => `| ${r.join(" | ")} |`),
   ].join("\n");
 }
 
