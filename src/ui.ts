@@ -290,8 +290,10 @@ export function render(focus?: Target): void {
         : ` aria-label="${escapeHtml(label)}"`;
     return `<${field === "header" ? "th" : "td"} data-v="${version}" data-col="${c}"${field === "cell" ? ` data-row="${r}"` : ""} data-editable="${field}" class="align-${alignments[c] ?? "left"}"${field === "header" ? ` scope="col" tabindex="-1"${drag}${aria}` : ""}><span class="cell-text" contenteditable="${String(!editor.reorder)}" tabindex="0" spellcheck="false"${field === "cell" ? aria : ""}>${escapeHtml(value)}</span>${field === "header" ? trigger("column") : ""}</${field === "header" ? "th" : "td"}>`;
   };
+  const addColTh = `<th class="add-col-th" data-action="add-column" tabindex="0" role="button" aria-label="Add column"><span class="add-col-inner">${icon("plus", 14)}<span>Add column</span></span></th>`;
+  const addRowTr = `<tr class="add-row-tr" data-action="add-row" tabindex="0" role="button" aria-label="Add row"><td class="add-row-cell" colspan="${headers.length + 1}">${icon("plus", 14)}<span>Add row</span></td></tr>`;
   const table = ok
-    ? `<table class="data-table" aria-label="Editable table"><caption class="visually-hidden">Table editor. Edit each header and cell inline.</caption><thead><tr><th class="gutter" aria-hidden="true"></th>${headers.map((h, c) => cell(h, "header", -1, c)).join("")}</tr></thead><tbody>${rows.map((row, r) => `<tr data-v="${version}" data-row="${r}"${editor.reorder ? ` draggable="true" tabindex="0" aria-label="Row ${r + 1}. Drag to reorder, or Alt plus Up or Down."` : ""}><td class="gutter">${trigger("row")}</td>${row.map((v, c) => cell(v, "cell", r, c)).join("")}</tr>`).join("")}</tbody></table>`
+    ? `<table class="data-table" aria-label="Editable table"><caption class="visually-hidden">Table editor. Edit each header and cell inline.</caption><thead><tr><th class="gutter" aria-hidden="true"></th>${headers.map((h, c) => cell(h, "header", -1, c)).join("")}${addColTh}</tr></thead><tbody>${rows.map((row, r) => `<tr data-v="${version}" data-row="${r}"${editor.reorder ? ` draggable="true" tabindex="0" aria-label="Row ${r + 1}. Drag to reorder, or Alt plus Up or Down."` : ""}><td class="gutter">${trigger("row")}</td>${row.map((v, c) => cell(v, "cell", r, c)).join("")}</tr>`).join("")}${addRowTr}</tbody></table>`
     : "";
   els.empty.hidden = ok;
   els.host.hidden = !ok;
@@ -661,6 +663,17 @@ export function bind(): void {
       e.preventDefault();
   });
   els.viewport.addEventListener("click", (e) => {
+    const act =
+      e.target instanceof Element
+        ? (e.target.closest<HTMLElement>('[data-action="add-column"]') ??
+          e.target.closest<HTMLElement>('[data-action="add-row"]'))
+        : null;
+    if (act) {
+      e.preventDefault();
+      if (act.dataset.action === "add-column") openDialog();
+      else addRowFocused();
+      return;
+    }
     const t =
       e.target instanceof Element
         ? e.target.closest<HTMLElement>("[data-menu-trigger]")
@@ -688,6 +701,15 @@ export function bind(): void {
   els.viewport.addEventListener("keydown", (e) => {
     const t = e.target instanceof HTMLElement ? e.target : null;
     if (!t) return;
+    const inlineAdd =
+      t.closest<HTMLElement>('[data-action="add-column"]') ??
+      t.closest<HTMLElement>('[data-action="add-row"]');
+    if (inlineAdd && (e.key === "Enter" || e.key === " ")) {
+      e.preventDefault();
+      if (inlineAdd.dataset.action === "add-column") openDialog();
+      else addRowFocused();
+      return;
+    }
     const c = editable(t);
     if (c && e.key === "Enter" && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
@@ -885,6 +907,20 @@ export function bind(): void {
       els.dialog.close("confirm");
     }
   });
+}
+
+export function addRowFocused(): void {
+  if (editor.reorder) {
+    notify("Exit reorder mode first.", "warning");
+    return;
+  }
+  if (!editor.addRow()) {
+    notify("Add a header first.", "warning");
+    return;
+  }
+  const last = editor.state.rows.length - 1;
+  render({ kind: "row", index: last });
+  notify("Row added.");
 }
 
 export function toggleReorder(): void {

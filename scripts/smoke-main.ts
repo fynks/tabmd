@@ -138,7 +138,8 @@ await new Promise((resolve) => window.setTimeout(resolve, 30));
 assert(!!el("#emptyState").hidden, "empty state hides after import");
 assert(!el("#tableHost").hidden, "table host shows after import");
 assert(
-  document.querySelectorAll(".data-table tbody tr").length === 2,
+  document.querySelectorAll(".data-table tbody tr:not(.add-row-tr)").length ===
+    2,
   "two body rows rendered",
 );
 assert(
@@ -153,6 +154,16 @@ assert(
 assert(
   /2 rows × 2 columns · Markdown/.test(tx("#tableStatus")),
   `status line: ${tx("#tableStatus")}`,
+);
+
+// --- Inline add-column and add-row triggers are present.
+assert(
+  document.querySelectorAll(".add-col-th").length === 1,
+  "inline add-column trigger rendered",
+);
+assert(
+  document.querySelectorAll(".add-row-tr").length === 1,
+  "inline add-row trigger rendered",
 );
 
 // --- Analysis shows one copyable Markdown total row (one ✅ = 1).
@@ -219,7 +230,8 @@ assert(
 );
 click(el('#contextMenu [data-action="delete"][data-scope="row"]'));
 assert(
-  document.querySelectorAll(".data-table tbody tr").length === 1,
+  document.querySelectorAll(".data-table tbody tr:not(.add-row-tr)").length ===
+    1,
   "row deleted from table",
 );
 assert(

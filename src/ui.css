@@ -583,6 +583,68 @@ thead .gutter {
   transform: none;
   margin: 2px auto;
 }
+
+/* Inline add-column (header row) and add-row (footer row) triggers */
+.add-col-th {
+  position: relative;
+  min-width: 116px;
+  border-right: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-muted);
+  text-align: center;
+  cursor: pointer;
+}
+.add-col-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 10px var(--s3);
+  color: var(--text-subtle);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transition:
+    color 120ms ease,
+    background-color 120ms ease;
+}
+.add-col-th:hover .add-col-inner,
+.add-col-th:focus-visible .add-col-inner {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.add-col-th:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.add-row-tr {
+  cursor: pointer;
+}
+.add-row-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 10px var(--s3);
+  border-top: 1px solid var(--border);
+  color: var(--text-subtle);
+  font-size: 12px;
+  font-weight: 500;
+  transition:
+    color 120ms ease,
+    background-color 120ms ease;
+}
+.add-row-tr:hover .add-row-cell,
+.add-row-tr:focus-visible .add-row-cell {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.add-row-tr:focus-visible .add-row-cell {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
 .data-table tr.is-row > td,
 .data-table tr.is-row > .gutter,
 .data-table th.is-col {
