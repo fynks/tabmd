@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: oven-sh/setup-bun@v2.2.0
+        with:
+          bun-version: 1.5.0
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 26
+      - run: bun install --frozen-lockfile
+      - run: bun lint
+      - run: bun fmt --check
+      - run: bun check
+      - run: bun test
+      - run: bun run build

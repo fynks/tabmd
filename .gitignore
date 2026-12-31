@@ -16,7 +16,5 @@ dist/
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 
-# This repository intentionally does not commit package-manager lockfiles.
-bun.lock
-bun.lockb
+# This repository uses Bun, so its lockfile is committed.
 package-lock.json

@@ -1,6 +1,6 @@
 # TabMD
 
-TabMD is a vanilla HTML, CSS, and JavaScript table editor built with native ES modules and Vite. It imports Markdown, HTML, and JSON tables, supports inline editing and analysis, and exports Markdown, JSON, or HTML.
+TabMD is a TypeScript table editor built with Vite and Bun. It imports Markdown, HTML, and JSON tables, supports inline editing and analysis, and exports Markdown, JSON, or HTML.
 
 ## Import formats
 
