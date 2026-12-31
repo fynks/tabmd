@@ -4,17 +4,25 @@
   "private": true,
   "description": "A focused Markdown, HTML, and JSON table editor.",
   "type": "module",
+  "packageManager": "bun@1.5.0",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && bun run scripts/generate-sw.js",
+    "build": "vite build && bun run scripts/generate-sw.ts",
     "preview": "vite preview",
-    "test": "bun test"
+    "test": "bun test",
+    "lint": "bun lint",
+    "lint:fix": "bun lint --fix",
+    "fmt": "bun fmt",
+    "fmt:check": "bun fmt --check",
+    "check": "bun check",
+    "smoke": "bun scripts/smoke-main.ts"
   },
-  "dependencies": {},
   "devDependencies": {
-    "happy-dom": "^20.14.5",
-    "lucide": "^1.50.0",
-    "vite": "^8.3.2",
+    "@types/bun": "1.5.0",
+    "happy-dom": "21.0.4",
+    "lucide": "^1.98.0",
+    "typescript": "7.1.2",
+    "vite": "^8.4.6",
     "workbox-build": "^7.4.1"
   }
 }
