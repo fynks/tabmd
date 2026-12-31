@@ -16,6 +16,7 @@ import {
   parse,
   render,
   renderIcons,
+  restoreState,
   runAction,
   scheduleParse,
   setFormat,
@@ -199,8 +200,10 @@ window.addEventListener("beforeunload", (e) => {
   }
 });
 
+const restored = restoreState();
 bind();
 render();
+if (restored) notify("Table restored.", "info");
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   window.addEventListener(

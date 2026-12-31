@@ -297,7 +297,18 @@ assert(
 );
 assert(/^\{/.test(va("#output")), "JSON output generated");
 
-// --- Clear all returns to empty state.
+// --- State persists to localStorage so a refresh restores it.
+const stored = (
+  window as unknown as { localStorage: Storage }
+).localStorage.getItem("tabmd:state");
+assert(
+  !!stored && stored!.includes('"headers"'),
+  "table state saved to localStorage",
+);
+assert(stored!.includes('"json"'), "output format saved to localStorage");
+
+// --- Clear all returns to empty state and updates storage.
+(window as unknown as { confirm: () => boolean }).confirm = () => true;
 (window as unknown as { confirm: () => boolean }).confirm = () => true;
 click(el("#clearBtn"));
 assert(!el("#emptyState").hidden, "empty state returns after clear");

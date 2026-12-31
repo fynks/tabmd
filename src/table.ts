@@ -345,10 +345,16 @@ export class Editor {
   reorder = false;
   #history: Table[] = [];
   #index = 0;
+  #onChange: (() => void) | undefined;
 
-  constructor(initial: Partial<Table> = {}) {
+  constructor(initial: Partial<Table> = {}, onChange?: () => void) {
     this.state = normalize(initial);
     this.#history = [clone(this.state)];
+    this.#onChange = onChange;
+  }
+  /** Subscribe to state changes (called after every real mutation). */
+  set onChange(fn: (() => void) | undefined) {
+    this.#onChange = fn;
   }
   get canUndo(): boolean {
     return this.#index > 0;
@@ -374,6 +380,7 @@ export class Editor {
     if (this.#history.length > 51) this.#history.shift();
     this.#index = this.#history.length - 1;
     this.state = t;
+    this.#onChange?.();
     return true;
   }
   #edit(fn: (t: Table) => void): boolean {

@@ -134,10 +134,56 @@ export const els = {
   colCreate: $("columnCreateRows") as HTMLInputElement,
   colCancel: btn("columnCancelBtn"),
 };
-export const editor = new Editor();
+const STORAGE_KEY = "tabmd:state";
+
+/** Persist the current table so a refresh restores it. */
+function saveState(): void {
+  try {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        table: editor.state,
+        format: outputFormat,
+      }),
+    );
+  } catch {
+    /* private mode or quota exceeded */
+  }
+}
+
+/** Load a previously saved table (if any) so the page survives a refresh. */
+export function restoreState(): boolean {
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(STORAGE_KEY);
+  } catch {
+    /* private mode */
+  }
+  if (!raw) return false;
+  try {
+    const saved = JSON.parse(raw) as { table?: unknown; format?: string };
+    if (!saved.table) return false;
+    editor.load(saved.table as Parameters<typeof editor.load>[0]);
+    if (
+      saved.format === "markdown" ||
+      saved.format === "json" ||
+      saved.format === "html"
+    ) {
+      setFormat(saved.format);
+      els.format.value = saved.format;
+    }
+    return true;
+  } catch {
+    /* corrupt storage */
+    return false;
+  }
+}
+
+export const editor = new Editor(undefined, saveState);
 export let outputFormat: Format = "markdown";
 export const setFormat = (f: Format): void => {
   outputFormat = f;
+  saveState();
 };
 
 const pendingEdits = new Set<HTMLElement>();
