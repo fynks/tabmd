@@ -434,7 +434,7 @@ export class Editor {
   }
   sort(): boolean {
     if (this.state.rows.length <= 1) return false;
-    return this.#edit((t) => {
+    this.#edit((t) => {
       t.rows.sort((a, b) => {
         const x = str(a[0]).trim().toLowerCase(),
           y = str(b[0]).trim().toLowerCase();
@@ -450,6 +450,7 @@ export class Editor {
               });
       });
     });
+    return true;
   }
   move(kind: "row" | "column", from: number, to: number): boolean {
     const n =

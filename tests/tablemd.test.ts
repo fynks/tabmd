@@ -173,6 +173,22 @@ describe("editor", () => {
     });
   });
 
+  test("sorting an already-sorted table succeeds without error", () => {
+    const editor = new Editor({
+      headers: ["Name"],
+      alignments: ["left"],
+      rows: [["row 1"], ["row 2"], ["row 10"]],
+    });
+    expect(editor.sort()).toBe(true);
+    expect(editor.sort()).toBe(true);
+    expect(editor.sort()).toBe(true);
+    expect(editor.state.rows.map((r) => r[0])).toEqual([
+      "row 1",
+      "row 2",
+      "row 10",
+    ]);
+  });
+
   test("sort and move rows/columns preserve values and alignments", () => {
     const editor = new Editor({
       headers: ["Name", "Score"],
