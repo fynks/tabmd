@@ -12,6 +12,8 @@ import {
   GripVertical,
   Import,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Redo2,
   Rows3,
@@ -50,6 +52,8 @@ const ICONS: Record<string, IconNode> = {
   "grip-vertical": GripVertical,
   import: Import,
   moon: Moon,
+  "panel-left-close": PanelLeftClose,
+  "panel-left-open": PanelLeftOpen,
   plus: Plus,
   "redo-2": Redo2,
   "rows-3": Rows3,
@@ -96,6 +100,7 @@ const $ = (id: string): HTMLElement => {
 const btn = (id: string): HTMLButtonElement => $(id) as HTMLButtonElement;
 export const els = {
   themeToggle: btn("themeToggle"),
+  sidebarToggle: btn("sidebarToggle"),
   undo: btn("undoBtn"),
   redo: btn("redoBtn"),
   source: $("input") as HTMLTextAreaElement,
@@ -226,6 +231,37 @@ export function initTheme(): void {
         : "light",
     false,
   );
+}
+
+// --- Sidebar ---
+
+export function setSidebar(open: boolean, persist = true): void {
+  document
+    .querySelector(".app-shell")!
+    .classList.toggle("sidebar-collapsed", !open);
+  els.sidebarToggle.setAttribute("aria-pressed", String(open));
+  els.sidebarToggle.setAttribute(
+    "aria-label",
+    open ? "Collapse sidebar" : "Expand sidebar",
+  );
+  els.sidebarToggle.querySelector(".visually-hidden")!.textContent = open
+    ? "Collapse sidebar"
+    : "Expand sidebar";
+  if (persist)
+    try {
+      localStorage.setItem("sidebar", open ? "open" : "collapsed");
+    } catch {
+      /* private mode */
+    }
+}
+export function initSidebar(): void {
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem("sidebar");
+  } catch {
+    /* ignore */
+  }
+  setSidebar(saved !== "collapsed", false);
 }
 
 // --- Render (table + output + analysis + status + history in one pass) ---

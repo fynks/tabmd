@@ -67,6 +67,30 @@ const clone = (t: Table): Table => ({
   rows: t.rows.map((r) => [...r]),
 });
 
+/** Short-circuiting structural equality — avoids JSON.stringify on every commit. */
+const sameTable = (a: Table, b: Table | undefined): boolean => {
+  if (
+    !b ||
+    a.headers.length !== b.headers.length ||
+    a.rows.length !== b.rows.length
+  )
+    return false;
+  for (let i = 0; i < a.headers.length; i++) {
+    const h = a.headers[i],
+      al = a.alignments[i],
+      bn = b.headers[i],
+      ba = b.alignments[i];
+    if (h !== bn || al !== ba) return false;
+  }
+  for (let i = 0; i < a.rows.length; i++) {
+    const r = a.rows[i]!,
+      s = b.rows[i]!;
+    if (r.length !== s.length) return false;
+    for (let j = 0; j < r.length; j++) if (r[j] !== s[j]) return false;
+  }
+  return true;
+};
+
 // --- Parsing ---
 
 function mdRow(line: string): string[] {
@@ -344,8 +368,7 @@ export class Editor {
 
   #commit(next: Table): boolean {
     const t = normalize(next);
-    if (JSON.stringify(t) === JSON.stringify(this.#history[this.#index]))
-      return false;
+    if (sameTable(t, this.#history[this.#index])) return false;
     this.#history = this.#history.slice(0, this.#index + 1);
     this.#history.push(t);
     if (this.#history.length > 51) this.#history.shift();

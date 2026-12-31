@@ -9,6 +9,7 @@ import {
   els,
   flash,
   hasPendingEdits,
+  initSidebar,
   initTheme,
   notify,
   openDialog,
@@ -18,6 +19,7 @@ import {
   runAction,
   scheduleParse,
   setFormat,
+  setSidebar,
   setTheme,
   toggleReorder,
 } from "./ui.js";
@@ -25,6 +27,7 @@ import type { Format } from "./table.js";
 
 renderIcons();
 initTheme();
+initSidebar();
 
 async function importSource(): Promise<void> {
   const value = els.source.value.trim();
@@ -117,6 +120,12 @@ els.themeToggle.addEventListener("click", () =>
     document.documentElement.dataset.theme === "dark" ? "light" : "dark",
   ),
 );
+els.sidebarToggle.addEventListener("click", () => {
+  const willOpen = document
+    .querySelector(".app-shell")!
+    .classList.contains("sidebar-collapsed");
+  setSidebar(willOpen);
+});
 els.undo.addEventListener("click", undo);
 els.redo.addEventListener("click", redo);
 els.parse.addEventListener("click", importSource);
@@ -162,7 +171,13 @@ document.addEventListener("keydown", (e) => {
   if (els.dialog.open || !(e.ctrlKey || e.metaKey) || e.altKey) return;
   const key = e.key.toLowerCase();
   const inSource = document.activeElement === els.source;
-  if (key === "z" && !e.shiftKey && !inSource) {
+  if (key === "b") {
+    e.preventDefault();
+    const willOpen = document
+      .querySelector(".app-shell")!
+      .classList.contains("sidebar-collapsed");
+    setSidebar(willOpen);
+  } else if (key === "z" && !e.shiftKey && !inSource) {
     e.preventDefault();
     undo();
   } else if ((key === "z" && e.shiftKey) || key === "y") {

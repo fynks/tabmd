@@ -246,6 +246,7 @@ button:disabled {
   gap: var(--s4);
   margin-inline: auto;
   padding: var(--s4) var(--s4) var(--s5);
+  transition: grid-template-columns 140ms ease;
 }
 .sidebar,
 .workspace {
@@ -260,6 +261,26 @@ button:disabled {
   min-height: calc(100dvh - 92px);
   flex-direction: column;
   gap: var(--s3);
+}
+/* Collapsed sidebar: editor and viewer take the full width. */
+.app-shell.sidebar-collapsed .app-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+.app-shell.sidebar-collapsed .sidebar {
+  display: none;
+}
+/* Sidebar toggle icons: show the icon matching the current action. */
+.sidebar-icon-open {
+  display: block;
+}
+.sidebar-icon-closed {
+  display: none;
+}
+.app-shell.sidebar-collapsed .sidebar-icon-open {
+  display: none;
+}
+.app-shell.sidebar-collapsed .sidebar-icon-closed {
+  display: block;
 }
 
 /* Panels & fields */

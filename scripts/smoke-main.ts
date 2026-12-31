@@ -108,6 +108,22 @@ assert(
   "theme icons become SVGs",
 );
 
+// --- Sidebar toggle collapses the sidebar for full-width editing.
+assert(
+  !el(".app-shell").classList.contains("sidebar-collapsed"),
+  "sidebar open by default",
+);
+click(el("#sidebarToggle"));
+assert(
+  el(".app-shell").classList.contains("sidebar-collapsed"),
+  "sidebar collapses on toggle",
+);
+click(el("#sidebarToggle"));
+assert(
+  !el(".app-shell").classList.contains("sidebar-collapsed"),
+  "sidebar reopens on second toggle",
+);
+
 // --- Initial render: empty state visible.
 assert(!el("#emptyState").hidden, "empty state visible before data");
 assert(!!el("#tableHost").hidden, "table host hidden before data");

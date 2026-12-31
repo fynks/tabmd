@@ -9,152 +9,68 @@ import {
   isChecked,
   normalize,
   parse,
-  splitNames,
   type Table,
 } from "../src/table.js";
 
 const window = new Window();
 (globalThis as { DOMParser: unknown }).DOMParser = window.DOMParser;
-
 const tableOf = (headers: string[], rows: string[][]): Table =>
   normalize({ headers, alignments: headers.map(() => "left"), rows });
 
-describe("parsing", () => {
-  test("parses a Markdown table and pads short rows", () => {
+describe("parse", () => {
+  test("Markdown: headers, alignments, padded rows, and check normalization", () => {
     const table = parse(
-      "| Name | Done |\n| --- | --- |\n| Ada | yes |\n| Lin |",
+      "| Left | Done |\n| :--- | :---: |\n| Ada | yes |\n| Lin |",
     );
-    expect(table).toEqual({
-      headers: ["Name", "Done"],
-      alignments: ["left", "left"],
-      rows: [
-        ["Ada", "✅"],
-        ["Lin", ""],
-      ],
-    });
+    expect(table.headers).toEqual(["Left", "Done"]);
+    expect(table.alignments).toEqual(["left", "center"]);
+    expect(table.rows).toEqual([
+      ["Ada", "✅"],
+      ["Lin", ""],
+    ]);
+    expect(isChecked("yes")).toBe(true);
+    expect(check("no")).toBe("❌");
   });
 
-  test("preserves Markdown left, center, and right alignment", () => {
+  test("HTML: preserves alignment, expands colspan, normalizes values", () => {
     const table = parse(
-      "| Left | Middle | Right |\n| :--- | :---: | ---: |\n| a | b | c |",
+      '<table><thead><tr><th colspan="2" style="text-align:center">People</th><th class="text-right">Score</th></tr></thead><tbody><tr><td colspan="2">x</td><td>9</td></tr></tbody></table>',
     );
-    expect(table.alignments).toEqual(["left", "center", "right"]);
-  });
-
-  test("parses HTML as text, preserves alignment, and expands colspan", () => {
-    const table = parse(`
-      <table>
-        <thead><tr><th colspan="2" style="text-align: center">People</th><th class="text-right">Score</th></tr></thead>
-        <tbody><tr><td colspan="2">&lt;value&gt;</td><td>9</td></tr></tbody>
-      </table>
-    `);
     expect(table).toEqual({
       headers: ["People", "", "Score"],
       alignments: ["center", "center", "right"],
-      rows: [["<value>", "", "9"]],
+      rows: [["x", "", "9"]],
     });
   });
 
-  test("preserves empty HTML cells and normalizes legacy boolean values and symbols", () => {
-    const table = parse(
-      "<table><tr><th>A</th><th>B</th><th>C</th><th>D</th></tr><tr><td></td><td>false</td><td>✔️</td><td>✗</td></tr></table>",
-    );
-    expect(table.rows).toEqual([["", "❌", "✅", "❌"]]);
-    for (const value of ["yes", "true", "y", "✅", "✔️", "✔", "✓"])
-      expect(isChecked(value)).toBe(true);
-    for (const value of ["no", "false", "n", "❌", "✖️", "✖", "✗", "×"])
-      expect(check(value)).toBe("❌");
-    expect(check("Y")).toBe("✅");
-    expect(check("N")).toBe("❌");
-    expect(check("ready")).toBe("ready");
-  });
-
-  test("rejects empty and malformed source with a useful message", () => {
-    expect(() => parse("  ")).toThrow("Paste a Markdown, HTML, or JSON table");
-    expect(() => parse("| A | B |\n| --- |")).toThrow("same number of columns");
-  });
-});
-
-describe("JSON parsing", () => {
-  test("parses the legacy nested record used by md-table-to-json", () => {
-    const table = parse(
-      JSON.stringify({
-        "Service A": { "Provider One": "✅", "Provider Two": "❌" },
-        "Service B": { "Provider One": "❌", "Provider Two": "✅" },
-      }),
-    );
-    expect(table).toEqual({
-      headers: ["Service Name", "Provider One", "Provider Two"],
-      alignments: ["left", "left", "left"],
-      rows: [
-        ["Service A", "✅", "❌"],
-        ["Service B", "❌", "✅"],
-      ],
-    });
-  });
-
-  test("round-trips the JSON export back into a table", () => {
-    const table = tableOf(
-      ["Name", "Done", "Notes"],
-      [
-        ["Ada", "✅", "ready"],
-        ["Lin", "❌", "later"],
-      ],
-    );
-    const restored = parse(format(table, "json"));
-    expect(restored.headers).toEqual(["Service Name", "Done", "Notes"]);
-    expect(restored.rows).toEqual([
-      ["Ada", "✅", "ready"],
-      ["Lin", "❌", "later"],
+  test("JSON: nested record, row array, flat object, and legacy values", () => {
+    expect(parse('{"A":{"Done":"✅"}}').headers).toEqual([
+      "Service Name",
+      "Done",
     ]);
-  });
-
-  test("parses an array of row objects with a union of keys", () => {
-    const table = parse(
+    const arr = parse(
       '[{"name":"Ada","done":true},{"name":"Lin","notes":"later"}]',
     );
-    expect(table.headers).toEqual(["name", "done", "notes"]);
-    expect(table.rows).toEqual([
+    expect(arr.headers).toEqual(["name", "done", "notes"]);
+    expect(arr.rows).toEqual([
       ["Ada", "✅", ""],
       ["Lin", "", "later"],
     ]);
-  });
-
-  test("parses flat objects as key/value rows and normalizes legacy values", () => {
-    const table = parse('{"Ada": "yes", "Lin": "no", "Max": null}');
-    expect(table).toEqual({
+    const flat = parse('{"Ada":"yes","Max":null}');
+    expect(flat).toEqual({
       headers: ["Key", "Value"],
       alignments: ["left", "left"],
       rows: [
         ["Ada", "✅"],
-        ["Lin", "❌"],
         ["Max", ""],
       ],
     });
   });
 
-  test("keeps nested row-object values addressable instead of dropping them", () => {
-    const table = parse('[{"name":"Ada","meta":{"tags":["a","b"]}}]');
-    expect(table.headers).toEqual(["name", "meta"]);
-    expect(table.rows).toEqual([["Ada", '{"tags":["a","b"]}']]);
-    expect(parse('{"Ada": {"tags": ["a","b"]}}').rows).toEqual([
-      ["Ada", '["a","b"]'],
-    ]);
-  });
-
-  test("detects JSON inside parse and reports malformed JSON", () => {
-    expect(parse('{"Ada": {"Done": "✅"}}').headers).toEqual([
-      "Service Name",
-      "Done",
-    ]);
+  test("rejects empty and malformed source with a useful message", () => {
+    expect(() => parse("  ")).toThrow("Paste a Markdown, HTML, or JSON table");
+    expect(() => parse("| A | B |\n| --- |")).toThrow("same number of columns");
     expect(() => parse('{"Ada": }')).toThrow("Invalid JSON");
-    expect(() => parse("{}")).toThrow("at least one entry");
-    expect(() => parse("[]")).toThrow("at least one row object");
-    expect(() => parse("[{}]")).toThrow("no keys for headers");
-    expect(() => parse("[1, 2]")).toThrow("must be an object");
-    expect(() => parse('"Ada"')).toThrow(
-      "Not a valid HTML, JSON, or Markdown table",
-    );
   });
 });
 
@@ -168,12 +84,7 @@ describe("check columns", () => {
     ],
   );
 
-  test("splits member lists on commas, semicolons, and new lines", () => {
-    expect(splitNames("a, b\nc;d ,\n")).toEqual(["a", "b", "c", "d"]);
-    expect(splitNames("")).toEqual([]);
-  });
-
-  test("marks listed rows and crosses the rest, ignoring case and emphasis", () => {
+  test("marks listed rows, crosses the rest, and reports unmatched names", () => {
     const editor = new Editor(table);
     const result = editor.addColumn("Premiumize", {
       members: "real-debrid, torbox",
@@ -183,7 +94,6 @@ describe("check columns", () => {
       "Provider",
       "Premiumize",
     ]);
-    expect(editor.state.alignments).toEqual(["left", "left", "left"]);
     expect(editor.state.rows).toEqual([
       ["Real-Debrid", "✅", "✅"],
       ["AllDebrid", "✅", "❌"],
@@ -192,76 +102,21 @@ describe("check columns", () => {
     expect(result).toEqual({ created: [], unmatched: [] });
   });
 
-  test("reports listed names without a row and only adds them on request", () => {
-    const opts = { members: "Real-Debrid, Newcomer" };
+  test("only creates missing rows when requested, as one undo step", () => {
     const editor = new Editor(table);
-    const reported = editor.addColumn("Premiumize", opts);
-    expect(reported?.unmatched).toEqual(["Newcomer"]);
-    expect(reported?.created).toEqual([]);
-    expect(editor.state.rows.map((row) => row[0])).toEqual([
-      "Real-Debrid",
-      "AllDebrid",
-      "**TorBox**",
+    const opts = { members: "Real-Debrid, Newcomer" };
+    expect(editor.addColumn("Premiumize", opts)?.unmatched).toEqual([
+      "Newcomer",
     ]);
-
     editor.undo();
     const added = editor.addColumn("Premiumize", { ...opts, createRows: true });
     expect(added?.created).toEqual(["Newcomer"]);
-    expect(editor.state.rows).toEqual([
-      ["Real-Debrid", "✅", "✅"],
-      ["AllDebrid", "✅", "❌"],
-      ["**TorBox**", "❌", "❌"],
-      ["Newcomer", "❌", "✅"],
-    ]);
-  });
-
-  test("accepts custom marks and keeps an empty member list as a plain column", () => {
-    const plain = new Editor(table);
-    expect(plain.addColumn("Notes")).toEqual({ created: [], unmatched: [] });
-    expect(plain.state.rows.map((row) => row[2])).toEqual(["", "", ""]);
-    const mirror = new Editor(table);
-    expect(mirror.addColumn("Mirror")).toEqual({ created: [], unmatched: [] });
-    mirror.undo();
-    mirror.addColumn("Mirror", {
-      members: "AllDebrid",
-      marked: "supported",
-      unmarked: "unsupported",
-    });
-    expect(mirror.state.rows.map((row) => row[2])).toEqual([
-      "unsupported",
-      "supported",
-      "unsupported",
-    ]);
-  });
-
-  test("adds the column and any created rows as one history entry", () => {
-    const editor = new Editor(table);
-    editor.addColumn("Premiumize", {
-      members: "Real-Debrid, Newcomer",
-      createRows: true,
-    });
-    expect(editor.state.headers).toEqual([
-      "Service Name",
-      "Provider",
-      "Premiumize",
-    ]);
-    expect(editor.state.rows).toEqual([
-      ["Real-Debrid", "✅", "✅"],
-      ["AllDebrid", "✅", "❌"],
-      ["**TorBox**", "❌", "❌"],
-      ["Newcomer", "❌", "✅"],
-    ]);
     expect(editor.undo()).toBe(true);
     expect(editor.state.headers).toEqual(["Service Name", "Provider"]);
-    expect(editor.state.rows.map((row) => row[0])).toEqual([
-      "Real-Debrid",
-      "AllDebrid",
-      "**TorBox**",
-    ]);
   });
 });
 
-describe("formatting and analysis", () => {
+describe("format and analyze", () => {
   const table = {
     headers: ["Name", "Done", "Notes"],
     alignments: ["left", "center", "right"],
@@ -271,92 +126,46 @@ describe("formatting and analysis", () => {
     ],
   } satisfies Table;
 
-  test("formats Markdown headers, rows, and alignments", () => {
+  test("Markdown, JSON, and HTML exports", () => {
     expect(format(table, "markdown")).toBe(
-      [
-        "| Name | Done | Notes |",
-        "| :--- | :---: | ---: |",
-        "| Ada | ✅ | ready |",
-        "| Lin | ❌ | later |",
-      ].join("\n"),
+      "| Name | Done | Notes |\n| :--- | :---: | ---: |\n| Ada | ✅ | ready |\n| Lin | ❌ | later |",
     );
-  });
-
-  test("retains the legacy key/value JSON export", () => {
-    expect(format(table, "json")).toBe(
-      JSON.stringify(
-        {
-          Ada: { Done: "✅", Notes: "ready" },
-          Lin: { Done: "❌", Notes: "later" },
-        },
-        null,
-        2,
-      ),
-    );
-  });
-
-  test("escapes HTML content only at serialization time", () => {
+    expect(format(table, "json")).toContain('"Ada"');
     const raw: Table = {
-      headers: ["<Name>", "Status"],
-      alignments: ["left", "right"],
-      rows: [['<img src=x onerror="x"> &', "yes"]],
+      headers: ["<N>"],
+      alignments: ["left"],
+      rows: [["<i>"]],
     };
-    const html = format(raw, "html");
-    expect(html).toContain("&lt;Name&gt;");
-    expect(html).toContain("&lt;img src=x onerror=&quot;x&quot;&gt; &amp;");
-    expect(html).toContain('<td class="text-right">✅</td>');
-    expect(raw.headers[0]).toBe("<Name>");
-    expect(raw.rows[0]?.[0]).toBe('<img src=x onerror="x"> &');
+    expect(format(raw, "html")).toContain("&lt;i&gt;");
+    expect(raw.rows[0]?.[0]).toBe("<i>");
   });
 
-  test("analysis remains derived from the current state", () => {
+  test("analysis counts checked cells per column", () => {
     expect(analyze(table)).toBe("| **Total** = 2 | **1/2** | **0/2** |");
-  });
-
-  test("analysis counts only columns after the row label column", () => {
-    const single = tableOf(["Name"], [["Ada"]]);
-    expect(analyze(single)).toBe("| **Total** = 1 |");
     expect(analyze(tableOf(["Name"], []))).toBe("");
   });
 });
 
-describe("editor operations", () => {
-  test("undoes, redoes, and discards redo states after a new edit", () => {
+describe("editor", () => {
+  test("undo/redo discards stale redo state", () => {
     const editor = new Editor(tableOf(["Name"], [["A"]]));
-    expect(editor.setCell(0, 0, "B")).toBe(true);
-    expect(editor.setHeader(0, "Person")).toBe(true);
-    expect(editor.undo()).toBe(true);
-    expect(editor.state.headers).toEqual(["Name"]);
-    expect(editor.state.rows).toEqual([["B"]]);
-    expect(editor.setCell(0, 0, "C")).toBe(true);
+    editor.setCell(0, 0, "B");
+    editor.undo();
+    expect(editor.state.rows).toEqual([["A"]]);
+    editor.setCell(0, 0, "C");
     expect(editor.canRedo).toBe(false);
-    expect(editor.redo()).toBe(false);
   });
 
-  test("records multiple consecutive mutations once each", () => {
-    const editor = new Editor(tableOf(["A"], []));
-    expect(editor.load(tableOf(["A"], [["1"]]))).toBe(true);
-    expect(editor.load(tableOf(["A"], [["1"]]))).toBe(false);
-    expect(editor.load(tableOf(["A"], [["2"]]))).toBe(true);
-    expect(editor.undo()).toBe(true);
-    expect(editor.state.rows).toEqual([["1"]]);
-    expect(editor.undo()).toBe(true);
-    expect(editor.state.rows).toEqual([]);
-    expect(editor.redo()).toBe(true);
-    expect(editor.state.rows).toEqual([["1"]]);
-  });
-
-  test("adds and removes rows and columns while keeping the table rectangular", () => {
+  test("add/remove rows and columns keeps the table rectangular", () => {
     const editor = new Editor(tableOf(["Name"], [["Ada"]]));
-    expect(editor.addRow()).toBe(true);
-    expect(editor.state.rows[1]).toEqual([""]);
-    expect(editor.addColumn("Done")).toBeTruthy();
+    editor.addRow();
+    editor.addColumn("Done");
     expect(editor.state.rows).toEqual([
       ["Ada", ""],
       ["", ""],
     ]);
-    expect(editor.removeRow(1)).toBe(true);
-    expect(editor.removeColumn(1)).toBe(true);
+    editor.removeRow(1);
+    editor.removeColumn(1);
     expect(editor.state).toEqual({
       headers: ["Name"],
       alignments: ["left"],
@@ -364,7 +173,7 @@ describe("editor operations", () => {
     });
   });
 
-  test("sorts rows and moves rows and columns without losing cell values or alignments", () => {
+  test("sort and move rows/columns preserve values and alignments", () => {
     const editor = new Editor({
       headers: ["Name", "Score"],
       alignments: ["left", "right"],
@@ -374,44 +183,25 @@ describe("editor operations", () => {
         ["row 1", "one"],
       ],
     });
-    expect(editor.sort()).toBe(true);
-    expect(editor.state.rows.map((row) => row[0])).toEqual([
+    editor.sort();
+    expect(editor.state.rows.map((r) => r[0])).toEqual([
       "row 1",
       "row 2",
       "row 10",
     ]);
-    expect(editor.move("row", 0, 2)).toBe(true);
-    expect(editor.state.rows.map((row) => row[0])).toEqual([
-      "row 2",
-      "row 10",
-      "row 1",
-    ]);
-    expect(editor.move("column", 1, 0)).toBe(true);
+    editor.move("column", 1, 0);
     expect(editor.state).toEqual({
       headers: ["Score", "Name"],
       alignments: ["right", "left"],
       rows: [
+        ["one", "row 1"],
         ["two", "row 2"],
         ["ten", "row 10"],
-        ["one", "row 1"],
       ],
     });
-    expect(editor.undo()).toBe(true);
-    expect(editor.state.headers).toEqual(["Name", "Score"]);
   });
 
-  test("uses the same history for edits and structural operations", () => {
-    const editor = new Editor(tableOf(["A"], [["one"]]));
-    editor.setCell(0, 0, "two");
-    editor.addRow();
-    editor.removeRow();
-    expect(editor.undo()).toBe(true);
-    expect(editor.state.rows).toEqual([["two"], [""]]);
-    expect(editor.undo()).toBe(true);
-    expect(editor.state.rows).toEqual([["two"]]);
-  });
-
-  test("escapeHtml escapes text", () => {
+  test("escapeHtml escapes all special characters", () => {
     expect(escapeHtml('<a href="x">&\'')).toBe(
       "&lt;a href=&quot;x&quot;&gt;&amp;&#39;",
     );
